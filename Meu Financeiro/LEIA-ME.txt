@@ -1,0 +1,20 @@
+MEU FINANCEIRO v2
+
+Arquivos
+  index.html, app.js, ocr.js, parser.js ... o app
+  sw.js ........................ funcionamento offline e atualizações
+  manifest.webmanifest + icones  instalação no celular
+  vendor/ ...................... leitor de comprovantes (Tesseract, idioma português, leitor de PDF).
+                                 Fica tudo dentro do app, nada é baixado de sites externos.
+
+Como usar
+  1. Publique a pasta inteira (inclusive vendor/) em um endereço HTTPS (GitHub Pages, Netlify, etc.).
+     Abrir o index.html direto do arquivo não instala o app nem liga o modo offline.
+  2. Abra no celular, vá em Ajustes e toque em "Preparar leitura offline" (uma vez, com Wi-Fi, ~7 MB).
+  3. Instale: Android/Chrome = "Instalar app"; iPhone/Safari = Compartilhar > Adicionar à Tela de Início.
+
+Atualizando
+  Ao publicar uma versão nova, o app pega os arquivos novos sozinho na próxima vez que abrir com internet.
+  Se mudar arquivos da pasta vendor/, troque também o nome VERSION no sw.js.
+
+Seus dados antigos continuam valendo (mesma chave de armazenamento da v1).

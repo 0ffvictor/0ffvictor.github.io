@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101318">
+<meta name="description" content="Controle financeiro pessoal, local e privado.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Meu Financeiro</title>
+<style>
+:root{color-scheme:dark;--bg:#101318;--panel:#191f27;--panel2:#202833;--text:#edf2f7;--muted:#aab5c2;--line:#303b49;--accent:#ffd60a;--green:#65c18c;--red:#f07178;--yellow:#ffd60a;--blue:#8bbcff;--shadow:0 12px 32px #0002}
+:root.light{color-scheme:light;--bg:#f3f5f7;--panel:#fff;--panel2:#eef1f4;--text:#202833;--muted:#687586;--line:#dce2e8;--accent:#d9ad00;--green:#218653;--red:#d83c48;--yellow:#b88e00;--blue:#286db5;--shadow:0 10px 26px #24304412}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+.wrap{max-width:1050px;margin:auto;padding:20px 16px 100px}
+header{padding:12px 0 18px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{font-size:clamp(25px,5vw,34px);line-height:1.15;margin:0}
+h2{font-size:19px;margin:0}
+h3{font-size:15px;margin:0 0 8px}
+.muted,.hint{color:var(--muted)}
+.hint{font-size:12px}
+.pill{display:inline-flex;border:1px solid var(--line);border-radius:99px;padding:4px 10px;color:var(--muted);font-size:12px;margin-bottom:8px}
+.iconbtn,.btn,.nav button{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:10px;padding:10px 13px}
+.btn.primary{background:var(--accent);color:#171717;border-color:var(--accent);font-weight:750}
+.btn.danger{color:var(--red)}
+.panel,.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.panel{padding:16px;margin:14px 0}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.stat{padding:13px;min-width:0}
+.stat span{display:block;color:var(--muted);font-size:12px}
+.stat b{display:block;font-size:clamp(18px,3vw,24px);margin-top:3px;overflow-wrap:anywhere}
+.money{font-variant-numeric:tabular-nums}
+.green{color:var(--green)}
+.red{color:var(--red)}
+.yellow{color:var(--yellow)}
+.blue{color:var(--blue)}
+.status{display:flex;gap:8px;align-items:center;font-size:13px;font-weight:650}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;background:currentColor}
+.progress{height:10px;background:var(--panel2);border-radius:99px;overflow:hidden;margin:10px 0}
+.progress i{display:block;height:100%;width:0;background:var(--green);border-radius:99px;transition:width .2s}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}
+select,input{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:10px;min-width:0}
+input[type=number]{width:100%}
+.tabs{display:flex;gap:7px;overflow:auto;padding:5px 0 10px}
+.tabs button{white-space:nowrap;border:1px solid var(--line);border-radius:10px;padding:9px 13px;background:var(--panel);color:var(--muted)}
+.tabs button.active{background:var(--accent);border-color:var(--accent);color:#171717;font-weight:750}
+.view{display:none}
+.view.active{display:block}
+.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.field{display:flex;flex-direction:column;gap:5px}
+.field.full{grid-column:1/-1}
+.field label{font-size:12px;color:var(--muted)}
+.list{display:flex;flex-direction:column}
+.item{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border:0}
+.item strong{display:block}
+.item small{color:var(--muted)}
+.amount{font-weight:750;white-space:nowrap}
+.actions{display:flex;gap:5px}
+.actions button{border:0;background:transparent;color:var(--muted);padding:6px}
+.chartbox{height:250px;position:relative}
+.chartbox canvas{width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:10px}
+.legend span{font-size:12px;color:var(--muted)}
+.swatch{width:9px;height:9px;border-radius:3px;display:inline-block;margin-right:5px}
+.empty{padding:24px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px}
+.month{max-width:190px}
+.bottomnav{position:fixed;bottom:0;left:0;right:0;background:color-mix(in srgb,var(--panel) 94%,transparent);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:8px max(10px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom));display:flex;justify-content:center;z-index:5}
+.nav{display:grid;grid-template-columns:repeat(5,minmax(52px,1fr));gap:5px;width:min(700px,100%)}
+.nav button{padding:7px 3px;font-size:11px;border:0;background:transparent;color:var(--muted)}
+.nav button b{display:block;font-size:18px;font-weight:500}
+.nav button.active{color:var(--accent);background:var(--panel2)}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--text);width:min(520px,calc(100% - 24px));padding:18px;box-shadow:var(--shadow)}
+dialog::backdrop{background:#0009}
+.dialoghead{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+@media(max-width:650px){
+.wrap{padding:14px 12px 100px}
+.stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+.formgrid{grid-template-columns:1fr}
+.field.full{grid-column:auto}
+.item{grid-template-columns:1fr auto}
+.item .actions{grid-column:1/-1;justify-content:flex-end}
+.panel{padding:13px}
+header{padding-top:5px}
+}
+
+.btn{display:inline-block;text-align:center}
+[hidden]{display:none!important}
+.btn[disabled]{opacity:.5;cursor:default}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:11px 15px;max-width:min(92vw,460px);font-size:14px;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:.2s;z-index:20}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.err{border-color:var(--red);color:var(--red)}
+.banner{border:1px solid var(--yellow);border-radius:12px;padding:11px 13px;margin:12px 0;font-size:13px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.monthbar{display:flex;gap:6px;align-items:center}
+.monthbar .iconbtn{padding:8px 12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.chip{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:99px;padding:5px 11px;font-size:13px}
+.chip:active{background:var(--accent);color:#171717}
+.warn{color:var(--yellow)}
+.bad{border-color:var(--red)!important}
+.badge{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:99px;padding:1px 8px;color:var(--muted);margin-left:4px}
+details.raw summary{cursor:pointer;color:var(--muted);font-size:12px}
+textarea{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:10px;width:100%}
+.ocrbar{height:6px;background:var(--panel2);border-radius:99px;overflow:hidden;margin:8px 0}
+.ocrbar i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s}
+</style>
+</head>
+<body>
+<main class="wrap">
+
+<header>
+<div>
+<span class="pill">Controle pessoal · offline</span>
+<h1>Meu financeiro</h1>
+<div class="hint">Seu dinheiro, organizado do seu jeito.</div>
+</div>
+<button class="iconbtn" id="theme" aria-label="Alternar tema">☀ / ☾</button>
+</header>
+
+<div class="toolbar">
+<label class="hint" for="month">Mês de referência</label>
+<div class="monthbar">
+<button class="iconbtn" id="prevMonth" aria-label="Mês anterior">‹</button>
+<input id="month" class="month" type="month">
+<button class="iconbtn" id="nextMonth" aria-label="Próximo mês">›</button>
+</div>
+<button class="btn" id="install" hidden>Instalar app</button>
+</div>
+
+<div id="backupBanner" class="banner" hidden>
+<span id="backupBannerText"></span>
+<button class="btn" id="bannerExport">Fazer backup agora</button>
+</div>
+
+<nav class="tabs" aria-label="Seções">
+<button data-view="home" class="active">Visão geral</button>
+<button data-view="entries">Lançamentos</button>
+<button data-view="plan">Planejamento</button>
+<button data-view="charts">Gráficos</button>
+<button data-view="settings">Ajustes</button>
+</nav>
+
+<section id="home" class="view active">
+<div class="stats">
+<div class="stat"><span>Entradas do mês</span><b class="money green" id="incomeTotal">R$ 0,00</b></div>
+<div class="stat"><span>Despesas do mês</span><b class="money" id="expenseTotal">R$ 0,00</b></div>
+<div class="stat"><span>Investido / reservado</span><b class="money blue" id="investTotal">R$ 0,00</b></div>
+<div class="stat"><span>Saldo do mês</span><b class="money" id="balance">R$ 0,00</b></div>
+</div>
+
+<div class="panel">
+<div class="row">
+<div>
+<h2>Limite de gastos</h2>
+<div class="hint">Acompanhe quanto da sua meta mensal já foi usado.</div>
+</div>
+<div id="budgetStatus" class="status green"><i class="dot"></i><span>Dentro do limite</span></div>
+</div>
+<div class="row" style="margin-top:12px">
+<strong id="budgetNumbers" class="money">R$ 0,00 / R$ 0,00</strong>
+<span id="budgetPercent" class="hint">0%</span>
+</div>
+<div class="progress"><i id="budgetBar"></i></div>
+<div class="hint" id="budgetMessage"></div>
+</div>
+
+<div class="panel">
+<div class="row">
+<h2>Últimos lançamentos</h2>
+<button class="btn" data-go="entries">Ver todos</button>
+</div>
+<div id="recent" class="list"></div>
+</div>
+</section>
+
+<section id="entries" class="view">
+<div class="row">
+<div>
+<h2>Lançamentos</h2>
+<div class="hint">Registre entradas, despesas e investimentos.</div>
+</div>
+<button class="btn primary" id="add">＋ Adicionar</button>
+</div>
+
+<div class="panel" id="receiptPanel">
+<h3>📷 Registrar por comprovante</h3>
+<p class="hint">Pix, boleto, transferência, comprovante de cartão ou cupom fiscal. Aceita foto, print e PDF. A leitura é feita no seu aparelho, sem enviar nada para a internet.</p>
+<div class="toolbar">
+<label class="btn" for="receiptCam">📷 Tirar foto</label>
+<input id="receiptCam" type="file" accept="image/*" capture="environment" hidden>
+<label class="btn" for="receiptFile">📁 Imagem ou PDF</label>
+<input id="receiptFile" type="file" accept="image/*,application/pdf" hidden>
+</div>
+<img id="receiptPreview" alt="Prévia do comprovante" hidden style="max-width:100%;max-height:220px;border-radius:10px">
+<div class="ocrbar" id="ocrBar" hidden><i></i></div>
+<div class="hint" id="ocrStatus" aria-live="polite"></div>
+
+<div id="receiptReview" hidden>
+<div class="hint" id="receiptInfo" style="margin-top:12px"></div>
+<div class="formgrid" style="margin-top:10px">
+<div class="field"><label for="rType">Tipo</label>
+<select id="rType"><option value="expense">Despesa</option><option value="income">Entrada</option><option value="investment">Investimento</option></select></div>
+<div class="field"><label for="rAmount">Valor total (R$)</label><input id="rAmount" type="number" inputmode="decimal" min="0.01" step="0.01">
+<div class="chips" id="rChips"></div></div>
+<div class="field"><label for="rDate">Data</label><input id="rDate" type="date"><div class="hint warn" id="rDateWarn" hidden>Não achei a data no comprovante. Confira.</div></div>
+<div class="field"><label for="rPayment">Forma de pagamento</label>
+<select id="rPayment"><option value="">Não identificado</option><option>Crédito</option><option>Débito</option><option>Pix</option><option>Dinheiro</option><option>Boleto</option><option>TED</option><option>DOC</option><option>Transferência</option></select></div>
+<div class="field full"><label for="rMerchant">Descrição</label><input id="rMerchant" maxlength="70"></div>
+<div class="field"><label for="rInstallments">Parcelas</label><select id="rInstallments"></select></div>
+<div class="field"><label for="rInstallmentValue">Valor da parcela (R$)</label><input id="rInstallmentValue" type="number" inputmode="decimal" min="0" step="0.01" readonly></div>
+<div class="field"><label for="rCategory">Categoria</label><input id="rCategory" maxlength="40" placeholder="Ex.: Mercado"></div>
+<div class="field"><label for="rKind">Classificação</label><select id="rKind"><option value="variable">Variável</option><option value="fixed">Fixo</option></select></div>
+<div class="field full"><details class="raw"><summary>Ver texto reconhecido</summary><textarea id="rRaw" rows="5" readonly></textarea></details></div>
+<div class="field full"><button class="btn primary" id="confirmReceipt" type="button">Confirmar e salvar</button></div>
+</div>
+<p class="hint">O reconhecimento pode errar. Nada é lançado sozinho: revise os campos e confirme.</p>
+</div>
+</div>
+
+<div class="toolbar">
+<select id="filterType" aria-label="Filtrar por tipo">
+<option value="all">Todos os tipos</option>
+<option value="income">Entradas</option>
+<option value="expense">Despesas</option>
+<option value="investment">Investimentos</option>
+</select>
+<select id="filterKind" aria-label="Filtrar por classificação">
+<option value="all">Todas as classificações</option>
+<option value="fixed">Fixos</option>
+<option value="variable">Variáveis</option>
+</select>
+</div>
+<div class="panel"><div id="allEntries" class="list"></div></div>
+</section>
+
+<section id="plan" class="view">
+<h2>Planejamento mensal</h2>
+<p class="hint">Defina sua meta e acompanhe o que está previsto e realizado. Se um mês não tiver planejamento, vale o do último mês definido.</p>
+<div class="panel">
+<div class="formgrid">
+<div class="field"><label for="goal">Meta máxima de despesas (R$)</label><input id="goal" type="number" inputmode="decimal" min="0" step="0.01" placeholder="1200"></div>
+<div class="field"><label for="expected">Receita mensal prevista (R$)</label><input id="expected" type="number" inputmode="decimal" min="0" step="0.01" placeholder="1600"></div>
+<div class="field full"><button class="btn primary" id="savePlan">Salvar planejamento</button></div>
+</div>
+</div>
+<div class="stats">
+<div class="stat"><span>Meta restante</span><b id="remaining" class="money">R$ 0,00</b></div>
+<div class="stat"><span>Receita ainda prevista</span><b id="incomeGap" class="money">R$ 0,00</b></div>
+</div>
+<div class="panel">
+<h3>Como o cálculo funciona</h3>
+<p class="hint">Despesas fixas e variáveis contam para o limite. Compras parceladas entram mês a mês, parcela por parcela, a partir do mês da compra. Investimentos ficam separados e não são tratados como despesas de consumo. O saldo considera entradas menos despesas e investimentos.</p>
+</div>
+</section>
+
+<section id="charts" class="view">
+<h2>Gráficos</h2>
+<p class="hint">Alterne a visualização para entender de onde vem e para onde vai seu dinheiro.</p>
+<div class="toolbar">
+<select id="chartMode" aria-label="Tipo de gráfico">
+<option value="expense-kind">Despesas: fixas x variáveis</option>
+<option value="expense-item">Despesas: conta por conta</option>
+<option value="expense-cat">Despesas por categoria</option>
+<option value="income">Entradas por origem</option>
+<option value="investment">Investimentos</option>
+<option value="budget">Meta de gastos</option>
+</select>
+</div>
+<div class="panel">
+<div class="row"><h3 id="chartTitle">Despesas: fixas x variáveis</h3><strong id="chartSum" class="money">R$ 0,00</strong></div>
+<div class="chartbox"><canvas id="chart" aria-label="Gráfico financeiro"></canvas></div>
+<div id="legend" class="legend"></div>
+<div id="chartEmpty" class="hint"></div>
+</div>
+</section>
+
+<section id="settings" class="view">
+<h2>Ajustes e segurança</h2>
+<p class="hint">Os dados ficam neste dispositivo. Faça backups regulares.</p>
+<div class="panel">
+<h3>Backup dos seus dados</h3>
+<p class="hint">Exporte um arquivo JSON e guarde no Google Drive. Para usar em outro aparelho, importe esse arquivo nele.</p>
+<div class="toolbar">
+<button class="btn primary" id="export">Exportar backup</button>
+<button class="btn" id="shareBackup" hidden>Enviar para o Drive / Arquivos</button>
+<button class="btn" id="import">Importar backup</button>
+<input id="backupFile" type="file" accept="application/json,.json" hidden>
+</div>
+<div class="hint" id="backupInfo"></div>
+</div>
+<div class="panel">
+<h3>Leitura de comprovantes offline</h3>
+<p class="hint">O leitor fica guardado no aparelho (cerca de 7 MB). Baixe uma vez com Wi‑Fi e depois funciona sem internet.</p>
+<button class="btn" id="warm">Preparar leitura offline</button>
+<div class="hint" id="warmInfo"></div>
+</div>
+<div class="panel">
+<h3>Privacidade e armazenamento</h3>
+<p class="hint">Não há conta, servidor ou sincronização automática. Limpar os dados do navegador pode apagar seus lançamentos; mantenha cópias de segurança.</p>
+<div class="hint" id="storageInfo"></div>
+<button class="btn danger" id="clear" style="margin-top:10px">Apagar todos os dados deste aparelho</button>
+</div>
+<div class="panel">
+<h3>Instalação</h3>
+<p class="hint">No Android (Chrome): “Instalar app” ou menu ⋮ → “Adicionar à tela inicial”. No iPhone (Safari): Compartilhar → “Adicionar à Tela de Início”. É preciso abrir por um endereço HTTPS.</p>
+<div class="hint" id="versionInfo"></div>
+</div>
+</section>
+</main>
+
+<div class="bottomnav">
+<div class="nav">
+<button class="active" data-view="home"><b>⌂</b>Início</button>
+<button data-view="entries"><b>⇄</b>Movimentos</button>
+<button id="navAdd"><b>＋</b>Adicionar</button>
+<button data-view="charts"><b>◔</b>Gráficos</button>
+<button data-view="settings"><b>⚙</b>Ajustes</button>
+</div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<dialog id="entryDialog">
+<div class="dialoghead">
+<h2 id="dialogTitle">Novo lançamento</h2>
+<button class="iconbtn" id="closeDialog" type="button" aria-label="Fechar">✕</button>
+</div>
+<form id="entryForm">
+<input type="hidden" id="entryId">
+<div class="formgrid">
+<div class="field"><label for="type">Tipo</label><select id="type"><option value="expense">Despesa</option><option value="income">Entrada</option><option value="investment">Investimento</option></select></div>
+<div class="field"><label for="amount">Valor total (R$)</label><input id="amount" type="number" inputmode="decimal" min="0.01" step="0.01" required placeholder="0,00"></div>
+<div class="field full"><label for="description">Descrição</label><input id="description" maxlength="70" required placeholder="Ex.: Conta de energia"></div>
+<div class="field"><label for="category">Categoria / origem</label><input id="category" maxlength="40" placeholder="Ex.: Moradia, salário"></div>
+<div class="field" id="kindField"><label for="kind">Classificação</label><select id="kind"><option value="fixed">Fixo</option><option value="variable" selected>Variável</option></select></div>
+<div class="field"><label for="date">Data</label><input id="date" type="date" required></div>
+<div class="field" id="instField"><label for="installments">Parcelas</label><select id="installments"></select><div class="hint" id="instHint"></div></div>
+<div class="field full"><button class="btn primary" type="submit">Salvar lançamento</button></div>
+</div>
+</form>
+</dialog>
+
+<script src="parser.js"></script>
+<script src="ocr.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
