@@ -17,4 +17,7 @@ Atualizando
   Ao publicar uma versão nova, o app pega os arquivos novos sozinho na próxima vez que abrir com internet.
   Se mudar arquivos da pasta vendor/, troque também o nome VERSION no sw.js.
 
+Versao 2.1: cadastro de cartoes (Ajustes). Compras no credito entram no mes em que a fatura vence.
+Ao atualizar so o app (sem mexer em vendor/), substitua: index.html, app.js, sw.js e, se quiser, LEIA-ME.txt.
+
 Seus dados antigos continuam valendo (mesma chave de armazenamento da v1).

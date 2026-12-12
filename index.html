@@ -54,7 +54,8 @@ input[type=number]{width:100%}
 .view{display:none}
 .view.active{display:block}
 .formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.field{display:flex;flex-direction:column;gap:5px}
+.field{display:flex;flex-direction:column;gap:5px;min-width:0}
+select{max-width:100%;text-overflow:ellipsis}
 .field.full{grid-column:1/-1}
 .field label{font-size:12px;color:var(--muted)}
 .list{display:flex;flex-direction:column}
@@ -83,7 +84,7 @@ dialog::backdrop{background:#0009}
 @media(max-width:650px){
 .wrap{padding:14px 12px 100px}
 .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
-.formgrid{grid-template-columns:1fr}
+.formgrid{grid-template-columns:minmax(0,1fr)}
 .field.full{grid-column:auto}
 .item{grid-template-columns:1fr auto}
 .item .actions{grid-column:1/-1;justify-content:flex-end}
@@ -212,6 +213,7 @@ textarea{background:var(--panel2);color:var(--text);border:1px solid var(--line)
 <div class="field"><label for="rDate">Data</label><input id="rDate" type="date"><div class="hint warn" id="rDateWarn" hidden>Não achei a data no comprovante. Confira.</div></div>
 <div class="field"><label for="rPayment">Forma de pagamento</label>
 <select id="rPayment"><option value="">Não identificado</option><option>Crédito</option><option>Débito</option><option>Pix</option><option>Dinheiro</option><option>Boleto</option><option>TED</option><option>DOC</option><option>Transferência</option></select></div>
+<div class="field" id="rCardField" hidden><label for="rCard">Cartão de crédito</label><select id="rCard"></select><div class="hint" id="rCardHint"></div></div>
 <div class="field full"><label for="rMerchant">Descrição</label><input id="rMerchant" maxlength="70"></div>
 <div class="field"><label for="rInstallments">Parcelas</label><select id="rInstallments"></select></div>
 <div class="field"><label for="rInstallmentValue">Valor da parcela (R$)</label><input id="rInstallmentValue" type="number" inputmode="decimal" min="0" step="0.01" readonly></div>
@@ -285,6 +287,12 @@ textarea{background:var(--panel2);color:var(--text);border:1px solid var(--line)
 <h2>Ajustes e segurança</h2>
 <p class="hint">Os dados ficam neste dispositivo. Faça backups regulares.</p>
 <div class="panel">
+<h3>Cartões de crédito</h3>
+<p class="hint">Cadastre só o nome, o banco e as datas (sem número). Compras no crédito entram no mês em que a fatura é paga, não no mês da compra.</p>
+<div id="cardList" class="list"></div>
+<button class="btn" id="addCard" style="margin-top:10px">＋ Adicionar cartão</button>
+</div>
+<div class="panel">
 <h3>Backup dos seus dados</h3>
 <p class="hint">Exporte um arquivo JSON e guarde no Google Drive. Para usar em outro aparelho, importe esse arquivo nele.</p>
 <div class="toolbar">
@@ -325,6 +333,24 @@ textarea{background:var(--panel2);color:var(--text);border:1px solid var(--line)
 </div>
 </div>
 
+<dialog id="cardDialog">
+<div class="dialoghead">
+<h2 id="cardDialogTitle">Novo cartão</h2>
+<button class="iconbtn" id="closeCardDialog" type="button" aria-label="Fechar">✕</button>
+</div>
+<form id="cardForm">
+<input type="hidden" id="cardId">
+<div class="formgrid">
+<div class="field"><label for="cardName">Nome do cartão</label><input id="cardName" maxlength="40" required placeholder="Ex.: Cartão principal"></div>
+<div class="field"><label for="cardBank">Instituição</label><input id="cardBank" maxlength="40" placeholder="Ex.: Nubank"></div>
+<div class="field"><label for="cardClosing">Dia de fechamento da fatura</label><input id="cardClosing" type="number" inputmode="numeric" min="1" max="31" step="1" required placeholder="Ex.: 25"></div>
+<div class="field"><label for="cardDue">Dia de vencimento</label><input id="cardDue" type="number" inputmode="numeric" min="1" max="31" step="1" required placeholder="Ex.: 5"></div>
+<div class="field full"><div class="hint" id="cardEditHint"></div></div>
+<div class="field full"><button class="btn primary" type="submit">Salvar cartão</button></div>
+</div>
+</form>
+</dialog>
+
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <dialog id="entryDialog">
@@ -340,7 +366,9 @@ textarea{background:var(--panel2);color:var(--text);border:1px solid var(--line)
 <div class="field full"><label for="description">Descrição</label><input id="description" maxlength="70" required placeholder="Ex.: Conta de energia"></div>
 <div class="field"><label for="category">Categoria / origem</label><input id="category" maxlength="40" placeholder="Ex.: Moradia, salário"></div>
 <div class="field" id="kindField"><label for="kind">Classificação</label><select id="kind"><option value="fixed">Fixo</option><option value="variable" selected>Variável</option></select></div>
-<div class="field"><label for="date">Data</label><input id="date" type="date" required></div>
+<div class="field"><label for="date">Data da compra</label><input id="date" type="date" required></div>
+<div class="field" id="payField"><label for="payment">Forma de pagamento</label><select id="payment"><option value="">Não informado</option><option>Crédito</option><option>Débito</option><option>Pix</option><option>Dinheiro</option><option>Boleto</option><option>TED</option><option>DOC</option><option>Transferência</option></select></div>
+<div class="field" id="cardField" hidden><label for="card">Cartão de crédito</label><select id="card"></select><div class="hint" id="cardHint"></div></div>
 <div class="field" id="instField"><label for="installments">Parcelas</label><select id="installments"></select><div class="hint" id="instHint"></div></div>
 <div class="field full"><button class="btn primary" type="submit">Salvar lançamento</button></div>
 </div>

@@ -1,8 +1,8 @@
 /* Meu Financeiro v2 — lógica do app */
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const DB = 'meu-financeiro-local-v1';          // mesma chave da v1: seus dados antigos continuam valendo
-const APP_VERSION = '2.0';
-let data = { entries: [], plans: {}, theme: 'dark', meta: {} };
+const APP_VERSION = '2.1';
+let data = { entries: [], plans: {}, theme: 'dark', meta: {}, cards: [] };
 let deferredPrompt = null;
 
 /* ---------- utilidades ---------- */
@@ -38,6 +38,24 @@ function addMonthsToDate(iso, n) {
   return ym + '-' + pad(Math.min(d, last));
 }
 
+const MONTH_ABBR = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const ymLabel = ym => MONTH_ABBR[Number(ym.slice(5, 7)) - 1] + '/' + ym.slice(0, 4);
+const daysIn = ym => new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).getDate();
+
+/* ---------- cartões: em qual fatura a compra cai ---------- */
+// Compra até o dia de fechamento entra na fatura que fecha neste mês; depois, na do mês seguinte.
+// A fatura vence no mesmo mês do fechamento se o vencimento é depois do fechamento; senão, no mês seguinte.
+function firstInvoiceMonth(purchaseISO, card) {
+  let ym = purchaseISO.slice(0, 7);
+  if (Number(purchaseISO.slice(8, 10)) > card.closingDay) ym = addMonths(ym, 1);
+  if (card.dueDay <= card.closingDay) ym = addMonths(ym, 1);
+  return ym;
+}
+const dueDateOf = (ym, card) => ym + '-' + pad(Math.min(card.dueDay, daysIn(ym)));
+function cardOf(e) {
+  return e.type === 'expense' && e.payment === 'Crédito' && e.cardId ? data.cards.find(c => c.id === e.cardId) || null : null;
+}
+
 /* ---------- dados: validação e armazenamento ---------- */
 const TYPES = ['income', 'expense', 'investment'];
 function normalizeEntry(e) {
@@ -59,11 +77,12 @@ function normalizeEntry(e) {
     installments: inst
   };
   if (e.payment) out.payment = String(e.payment).slice(0, 20);
+  if (out.type === 'expense' && out.payment === 'Crédito' && e.cardId) out.cardId = String(e.cardId).slice(0, 40);
   if (e.source) out.source = String(e.source).slice(0, 20);
   return out;
 }
 function normalizeData(x) {
-  const res = { entries: [], plans: {}, theme: 'dark', meta: {} };
+  const res = { entries: [], plans: {}, theme: 'dark', meta: {}, cards: [] };
   let skipped = 0;
   const ids = new Set();
   (Array.isArray(x?.entries) ? x.entries : []).forEach(e => {
@@ -73,6 +92,16 @@ function normalizeData(x) {
     ids.add(n.id);
     res.entries.push(n);
   });
+  const cids = new Set();
+  (Array.isArray(x?.cards) ? x.cards : []).forEach(c => {
+    const cl = Math.round(Number(c?.closingDay)), du = Math.round(Number(c?.dueDay)), name = String(c?.name || '').trim().slice(0, 40);
+    if (!name || !(cl >= 1 && cl <= 31) || !(du >= 1 && du <= 31)) return;
+    let id = String(c.id || newId()).slice(0, 40);
+    while (cids.has(id)) id = newId();
+    cids.add(id);
+    res.cards.push({ id, name, bank: String(c.bank || '').trim().slice(0, 40), closingDay: cl, dueDay: du });
+  });
+  res.entries.forEach(e => { if (e.cardId && !cids.has(e.cardId)) delete e.cardId; });
   if (x?.plans && typeof x.plans === 'object') {
     Object.entries(x.plans).forEach(([k, v]) => {
       if (/^\d{4}-\d{2}$/.test(k) && v && typeof v === 'object')
@@ -112,20 +141,23 @@ function save() {
 
 /* ---------- ocorrências por mês (parcelas) ---------- */
 function partsOf(e) {
-  const n = e.installments || 1;
-  if (n < 2) return [{ k: 0, n: 1, amount: e.amount, date: e.date }];
+  const n = e.installments || 1, card = cardOf(e);
   const cents = Math.round(e.amount * 100), base = Math.floor(cents / n);
-  return Array.from({ length: n }, (_, k) => ({
-    k, n,
-    amount: (k < n - 1 ? base : cents - base * (n - 1)) / 100,
-    date: addMonthsToDate(e.date, k)
-  }));
+  const first = card ? firstInvoiceMonth(e.date, card) : null;
+  return Array.from({ length: n }, (_, k) => {
+    const amount = n < 2 ? e.amount : (k < n - 1 ? base : cents - base * (n - 1)) / 100;
+    if (card) {
+      const inv = addMonths(first, k);
+      return { k, n, amount, date: dueDateOf(inv, card), inv, card: card.name, purchase: e.date };
+    }
+    return { k, n, amount, date: n < 2 ? e.date : addMonthsToDate(e.date, k) };
+  });
 }
 function entries() {
   const m = currentMonth(), out = [];
   data.entries.forEach(e => {
     partsOf(e).forEach(p => {
-      if (p.date.slice(0, 7) === m) out.push({ ...e, amount: p.amount, date: p.date, _k: p.k, _n: p.n, _total: e.amount });
+      if (p.date.slice(0, 7) === m) out.push({ ...e, amount: p.amount, date: p.date, _k: p.k, _n: p.n, _total: e.amount, _card: p.card, _inv: p.inv, _purchase: p.purchase });
     });
   });
   return out;
@@ -193,8 +225,9 @@ function itemHTML(x) {
   const sign = x.type === 'income' ? '+' : x.type === 'expense' ? '−' : '↗';
   const c = x.type === 'income' ? 'green' : x.type === 'expense' ? 'red' : 'blue';
   const kind = x.kind === 'fixed' ? 'Fixo' : x.kind === 'variable' ? 'Variável' : '';
+  const cardTxt = x._card ? ` · <span class="badge">💳 ${esc(x._card)} · fatura ${ymLabel(x._inv)}</span> compra em ${fmtDate(x._purchase)}` : '';
   const parc = x._n > 1 ? ` · <span class="badge">parcela ${x._k + 1}/${x._n}</span> compra ${money(x._total)}` : '';
-  return `<div class="item"><div><strong>${esc(x.description)}</strong><small>${esc(x.category || 'Sem categoria')} · ${fmtDate(x.date)}${kind ? ' · ' + kind : ''}${x.payment ? ' · ' + esc(x.payment) : ''}${parc}</small></div><span class="amount ${c}">${sign} ${money(x.amount)}</span><div class="actions"><button data-edit="${esc(x.id)}" aria-label="Editar">✎</button><button data-delete="${esc(x.id)}" aria-label="Excluir">×</button></div></div>`;
+  return `<div class="item"><div><strong>${esc(x.description)}</strong><small>${esc(x.category || 'Sem categoria')} · ${x._card ? 'vence ' : ''}${fmtDate(x.date)}${kind ? ' · ' + kind : ''}${x.payment ? ' · ' + esc(x.payment) : ''}${parc}${cardTxt}</small></div><span class="amount ${c}">${sign} ${money(x.amount)}</span><div class="actions"><button data-edit="${esc(x.id)}" aria-label="Editar">✎</button><button data-delete="${esc(x.id)}" aria-label="Excluir">×</button></div></div>`;
 }
 function renderEntries() {
   const t = $('#filterType').value, k = $('#filterKind').value;
@@ -220,12 +253,39 @@ fillInstallmentOptions($('#installments'));
 fillInstallmentOptions($('#rInstallments'));
 
 function syncEntryForm() {
-  const t = $('#type').value;
-  $('#kindField').hidden = t !== 'expense';
-  $('#instField').hidden = t !== 'expense';
+  const t = $('#type').value, exp = t === 'expense';
+  $('#kindField').hidden = !exp;
+  $('#instField').hidden = !exp;
+  $('#payField').hidden = !exp;
+  const credit = exp && $('#payment').value === 'Crédito';
+  $('#cardField').hidden = !credit;
+  if (credit) cardPreview($('#card').value, $('#date').value, $('#cardHint'));
   const n = Number($('#installments').value), v = Number($('#amount').value);
-  $('#instHint').textContent = t === 'expense' && n > 1 && v > 0 ? `${n} × ${money(v / n)} a partir do mês da compra` : '';
+  $('#instHint').textContent = exp && n > 1 && v > 0 ? `${n} × ${money(v / n)} ${credit && $('#card').value ? 'nas faturas seguintes' : 'a partir do mês da compra'}` : '';
 }
+
+/* seletor de cartão (formulário manual e comprovante) */
+function fillCardSelect(sel, selected) {
+  sel.innerHTML = '<option value="">Sem cartão (conta no mês da compra)</option>' +
+    data.cards.map(c => `<option value="${esc(c.id)}">${esc(c.name)}${c.bank ? ' · ' + esc(c.bank) : ''} (fecha dia ${c.closingDay}, vence dia ${c.dueDay})</option>`).join('') +
+    '<option value="__new">＋ Cadastrar novo cartão…</option>';
+  sel.value = selected && data.cards.some(c => c.id === selected) ? selected : '';
+}
+function cardPreview(cardId, dateISO, el) {
+  const c = data.cards.find(x => x.id === cardId);
+  if (!c) { el.textContent = data.cards.length ? 'Sem cartão escolhido: conta no mês da compra.' : 'Nenhum cartão cadastrado: conta no mês da compra. Escolha “Cadastrar novo cartão”.'; return; }
+  if (!dateISO) { el.textContent = ''; return; }
+  const ym = firstInvoiceMonth(dateISO, c);
+  el.textContent = `Entra na fatura de ${ymLabel(ym)} (vence ${fmtDate(dueDateOf(ym, c))}) e conta nesse mês.`;
+}
+function onCardSelectChange(sel, after) {
+  if (sel.value !== '__new') { after(); return; }
+  sel.value = '';
+  openCardDialog(null, id => { fillCardSelect(sel, id); after(); });
+}
+$('#payment').addEventListener('input', syncEntryForm);
+$('#date').addEventListener('input', syncEntryForm);
+$('#card').addEventListener('change', () => onCardSelectChange($('#card'), syncEntryForm));
 ['#type', '#installments', '#amount'].forEach(s => $(s).addEventListener('input', syncEntryForm));
 
 function openEntry(x) {
@@ -239,6 +299,9 @@ function openEntry(x) {
   $('#kind').value = x?.kind === 'fixed' ? 'fixed' : 'variable';
   $('#date').value = x?.date || todayISO();
   $('#installments').value = String(x?.installments || 1);
+  $('#payment').value = x?.payment || '';
+  if (x?.payment && $('#payment').value !== x.payment) $('#payment').value = '';
+  fillCardSelect($('#card'), x?.cardId);
   syncEntryForm();
   $('#entryDialog').showModal();
 }
@@ -259,6 +322,8 @@ $('#entryForm').onsubmit = e => {
     category: $('#category').value.trim(),
     kind: type === 'expense' ? $('#kind').value : 'none',
     date: $('#date').value,
+    payment: type === 'expense' ? $('#payment').value : '',
+    cardId: type === 'expense' && $('#payment').value === 'Crédito' ? $('#card').value : '',
     installments: type === 'expense' ? Number($('#installments').value) : 1
   });
   if (!x) { toast('Confira valor e data.', true); return; }
@@ -348,6 +413,59 @@ $('#theme').onclick = () => {
   if ($('#charts').classList.contains('active')) drawChart();
 };
 
+/* ---------- cadastro de cartões ---------- */
+let cardSaved = null;
+function openCardDialog(card, onSaved) {
+  cardSaved = onSaved || null;
+  $('#cardForm').reset();
+  $('#cardId').value = card?.id || '';
+  $('#cardDialogTitle').textContent = card ? 'Editar cartão' : 'Novo cartão';
+  $('#cardName').value = card?.name || '';
+  $('#cardBank').value = card?.bank || '';
+  $('#cardClosing').value = card?.closingDay || '';
+  $('#cardDue').value = card?.dueDay || '';
+  const used = card ? data.entries.filter(e => e.cardId === card.id).length : 0;
+  $('#cardEditHint').textContent = card && used ? `Atenção: as novas datas valem para as ${used} compra(s) já lançadas neste cartão, que serão recalculadas.` : '';
+  $('#cardDialog').showModal();
+}
+$('#closeCardDialog').onclick = () => $('#cardDialog').close();
+$('#addCard').onclick = () => openCardDialog(null, () => renderCards());
+$('#cardForm').onsubmit = e => {
+  e.preventDefault();
+  const cl = Math.round(Number($('#cardClosing').value)), du = Math.round(Number($('#cardDue').value)), name = $('#cardName').value.trim();
+  if (!name || !(cl >= 1 && cl <= 31) || !(du >= 1 && du <= 31)) { toast('Confira o nome e os dias (1 a 31).', true); return; }
+  const id = $('#cardId').value, old = id ? data.cards.find(c => c.id === id) : null;
+  const card = { id: id || newId(), name, bank: $('#cardBank').value.trim(), closingDay: cl, dueDay: du };
+  const snapshot = data.cards.slice();
+  if (old) data.cards = data.cards.map(c => c.id === id ? card : c); else data.cards.push(card);
+  if (!save()) { data.cards = snapshot; return; }
+  $('#cardDialog').close();
+  refresh(); renderCards();
+  if (cardSaved) cardSaved(card.id);
+  cardSaved = null;
+  toast(old ? 'Cartão atualizado. As compras foram recalculadas.' : 'Cartão cadastrado.');
+};
+function renderCards() {
+  $('#cardList').innerHTML = data.cards.length ? data.cards.map(c =>
+    `<div class="item"><div><strong>💳 ${esc(c.name)}</strong><small>${c.bank ? esc(c.bank) + ' · ' : ''}fecha dia ${c.closingDay} · vence dia ${c.dueDay}</small></div><span></span><div class="actions"><button data-editcard="${esc(c.id)}" aria-label="Editar cartão">✎</button><button data-delcard="${esc(c.id)}" aria-label="Excluir cartão">×</button></div></div>`).join('')
+    : '<div class="empty">Nenhum cartão cadastrado.</div>';
+}
+document.addEventListener('click', e => {
+  const ed = e.target.closest('[data-editcard]'), del = e.target.closest('[data-delcard]');
+  if (ed) { const c = data.cards.find(x => x.id === ed.dataset.editcard); if (c) openCardDialog(c, () => renderCards()); }
+  if (del) {
+    const c = data.cards.find(x => x.id === del.dataset.delcard);
+    if (!c) return;
+    const used = data.entries.filter(x => x.cardId === c.id).length;
+    if (!confirm(`Excluir o cartão “${c.name}”?` + (used ? `\n${used} compra(s) ligadas a ele voltam a contar no mês da compra.` : ''))) return;
+    const snap = { cards: data.cards, entries: data.entries };
+    data.cards = data.cards.filter(x => x.id !== c.id);
+    data.entries = data.entries.map(x => { if (x.cardId !== c.id) return x; const { cardId, ...rest } = x; return rest; });
+    if (!save()) { data.cards = snap.cards; data.entries = snap.entries; return; }
+    refresh(); renderCards(); toast('Cartão excluído.');
+  }
+});
+
 /* ---------- backup ---------- */
 function backupBlob() {
   data.meta.lastBackup = new Date().toISOString();
@@ -395,7 +513,7 @@ $('#backupFile').onchange = async e => {
 };
 $('#clear').onclick = () => {
   if (confirm('Isso apagará todos os lançamentos e planejamentos salvos neste aparelho. Faça backup antes. Tem certeza?')) {
-    data = { entries: [], plans: {}, theme: data.theme, meta: {} };
+    data = { entries: [], plans: {}, theme: data.theme, meta: {}, cards: [] };
     if (save()) { refresh(); renderSettings(); toast('Dados apagados.'); }
   }
 };
@@ -407,6 +525,7 @@ function renderBackupBanner() {
   if (need) $('#backupBannerText').textContent = days === null ? 'Você ainda não fez backup dos seus dados.' : `Seu último backup foi há ${days} dias.`;
 }
 async function renderSettings() {
+  renderCards();
   const last = data.meta.lastBackup ? new Date(data.meta.lastBackup).toLocaleString('pt-BR') : null;
   $('#backupInfo').textContent = last ? 'Último backup: ' + last : 'Nenhum backup feito ainda.';
   $('#warmInfo').textContent = localStorage.getItem('mf-ocr-ready') ? 'Leitor pronto para uso offline ✓' : 'Ainda não baixado. Ele também é baixado na primeira leitura.';
@@ -485,6 +604,7 @@ function fillReceiptForm(r, secs) {
   $('#rDate').value = p.date;
   $('#rMerchant').value = p.description;
   $('#rPayment').value = p.payment;
+  fillCardSelect($('#rCard'), guessCard(r.text));
   $('#rInstallments').value = String(p.installments);
   $('#rCategory').value = p.category;
   $('#rKind').value = p.kind;
@@ -492,7 +612,7 @@ function fillReceiptForm(r, secs) {
   $('#rDateWarn').hidden = p.dateFound;
   $('#rDate').classList.toggle('bad', !p.dateFound);
   $('#rAmount').classList.toggle('bad', p.amount === '' || !p.amountStrong);
-  syncReceiptInstallment();
+  syncReceiptInstallment(); syncReceiptCard();
   $('#rChips').innerHTML = (p.candidates || []).filter(v => v !== p.amount).map(v => `<button type="button" class="chip" data-amt="${v}">${money(v)}</button>`).join('');
   const conf = p.confidence >= 85 ? 'alta' : p.confidence >= 60 ? 'média' : 'baixa';
   const how = r.method === 'pdf' ? 'PDF (texto exato)' : 'foto/imagem (OCR)';
@@ -507,13 +627,27 @@ $('#rChips').addEventListener('click', e => {
   const b = e.target.closest('[data-amt]');
   if (b) { $('#rAmount').value = b.dataset.amt; $('#rAmount').classList.remove('bad'); syncReceiptInstallment(); }
 });
+function guessCard(text) {
+  if (data.cards.length === 1) return data.cards[0].id;
+  const t = (text || '').toLowerCase();
+  const hit = data.cards.find(c => (c.bank && t.includes(c.bank.toLowerCase())) || t.includes(c.name.toLowerCase()));
+  return hit ? hit.id : '';
+}
+function syncReceiptCard() {
+  const credit = $('#rType').value === 'expense' && $('#rPayment').value === 'Crédito';
+  $('#rCardField').hidden = !credit;
+  if (credit) cardPreview($('#rCard').value, $('#rDate').value, $('#rCardHint'));
+}
+$('#rPayment').addEventListener('change', syncReceiptCard);
+$('#rDate').addEventListener('input', syncReceiptCard);
+$('#rCard').addEventListener('change', () => onCardSelectChange($('#rCard'), syncReceiptCard));
 function syncReceiptInstallment() {
   const n = Number($('#rInstallments').value), v = Number($('#rAmount').value);
   $('#rInstallmentValue').value = n > 1 && v ? (v / n).toFixed(2) : '';
 }
 $('#rInstallments').onchange = syncReceiptInstallment;
 $('#rAmount').addEventListener('input', syncReceiptInstallment);
-$('#rType').onchange = () => { if ($('#rType').value !== 'expense') $('#rInstallments').value = '1'; syncReceiptInstallment(); };
+$('#rType').onchange = () => { if ($('#rType').value !== 'expense') $('#rInstallments').value = '1'; syncReceiptInstallment(); syncReceiptCard(); };
 
 $('#confirmReceipt').onclick = () => {
   const type = $('#rType').value;
@@ -525,7 +659,8 @@ $('#confirmReceipt').onclick = () => {
     category: $('#rCategory').value.trim() || 'Compras',
     kind: type === 'expense' ? $('#rKind').value : 'none',
     date: $('#rDate').value,
-    payment: $('#rPayment').value,
+    payment: type === 'expense' ? $('#rPayment').value : '',
+    cardId: type === 'expense' && $('#rPayment').value === 'Crédito' ? $('#rCard').value : '',
     installments: type === 'expense' ? Number($('#rInstallments').value) : 1,
     source: 'receipt'
   });
