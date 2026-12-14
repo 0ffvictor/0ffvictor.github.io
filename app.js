@@ -1,7 +1,7 @@
 /* Meu Financeiro — lógica do app (v2.2) */
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const DB = 'meu-financeiro-local-v1';          // mesma chave da v1: seus dados antigos continuam valendo
-const APP_VERSION = '2.2';
+const APP_VERSION = '2.2.1';
 const emptyData = theme => ({ entries: [], plans: {}, theme: theme || 'dark', meta: {}, cards: [], invest: { opening: 0 }, home: null });
 let data = emptyData();
 let deferredPrompt = null;
@@ -74,6 +74,9 @@ function cardInvoice(card, ym, excludeId) {
   });
   return { total: cents / 100, paid: paid / 100, left: (cents - paid) / 100, due: dueDateOf(ym, card) };
 }
+// Fatura "em formação" no mês M: a que fecha em M (compras de M), identificada pelo mês em que vence.
+const invoiceMonthFor = (card, M) => card.dueDay <= card.closingDay ? addMonths(M, 1) : M;
+const closingDateOf = (M, card) => M + '-' + pad(Math.min(card.closingDay, daysIn(M)));
 // Limite usado agora: faturas ainda não vencidas + parcelas futuras, menos o que já foi antecipado.
 function cardCommitted(card) {
   const today = todayISO();
@@ -281,21 +284,25 @@ function limitRows(limit, used) {
   return `<div class="kv"><span>Limite</span><b>${money(limit)}</b></div><div class="limitbar"><i style="width:${Math.min(100, ratio * 100)}%;background:${color}"></i></div><div class="kv"><span>Usado (faturas em aberto + parcelas futuras)</span><b>${money(used)}</b></div><div class="kv"><span>Disponível agora</span><b class="${limit - used >= 0 ? 'green' : 'red'}">${money(limit - used)}</b></div>`;
 }
 function cardPanelHTML(card) {
-  const ym = currentMonth(), inv = cardInvoice(card, ym), used = cardCommitted(card);
+  const M = currentMonth(), invM = invoiceMonthFor(card, M), inv = cardInvoice(card, invM), used = cardCommitted(card);
   return `<div class="panel"><h2>💳 ${esc(card.name)}</h2><div class="hint">${card.bank ? esc(card.bank) + ' · ' : ''}fecha dia ${card.closingDay} · vence dia ${card.dueDay}</div>
-<div class="kv homegap"><span>Gasto no cartão em ${monthLabel(ym)} (fatura que vence ${fmtDate(inv.due)})</span><b>${money(inv.total)}</b></div>
+<div class="kv homegap"><span>Gastos de ${monthLabel(M)} → fatura de ${monthLabel(invM)} (fecha ${fmtDate(closingDateOf(M, card))}, vence ${fmtDate(inv.due)})</span><b>${money(inv.total)}</b></div>
 <div class="kv"><span>Antecipado</span><b>${money(inv.paid)}</b></div>
 <div class="kv"><span>Falta pagar da fatura</span><b class="${inv.left < 0 ? 'red' : ''}">${money(inv.left)}</b></div>
 ${card.limit > 0 ? limitRows(card.limit, used) : '<div class="hint">Informe o limite em Ajustes → Cartões para ver o disponível.</div>'}</div>`;
 }
 function allCardsHTML() {
-  const ym = currentMonth();
-  const spent = round2(entries().filter(x => x.type === 'expense' && x.payment === 'Crédito').reduce((a, x) => a + x.amount, 0));
-  let paid = 0, limit = 0, used = 0;
-  data.cards.forEach(c => { paid += cardInvoice(c, ym).paid; if (c.limit > 0) { limit += c.limit; used += cardCommitted(c); } });
-  paid = round2(paid);
+  const M = currentMonth();
+  const legacy = entries().filter(x => x.type === 'expense' && x.payment === 'Crédito' && !x._card).reduce((a, x) => a + x.amount, 0);
+  let spent = legacy, paid = 0, limit = 0, used = 0;
+  data.cards.forEach(c => {
+    const inv = cardInvoice(c, invoiceMonthFor(c, M));
+    spent += inv.total; paid += inv.paid;
+    if (c.limit > 0) { limit += c.limit; used += cardCommitted(c); }
+  });
+  spent = round2(spent); paid = round2(paid);
   return `<div class="panel"><h2>💳 Cartões de crédito (todos)</h2><div class="hint">${data.cards.length} cartão(ões) cadastrado(s)</div>
-<div class="kv homegap"><span>Gasto no crédito em ${monthLabel(ym)}</span><b>${money(spent)}</b></div>
+<div class="kv homegap"><span>Gastos no crédito em ${monthLabel(M)} (vão para a próxima fatura de cada cartão)</span><b>${money(spent)}</b></div>
 <div class="kv"><span>Antecipado</span><b>${money(paid)}</b></div>
 <div class="kv"><span>Falta pagar</span><b>${money(spent - paid)}</b></div>
 ${limit > 0 ? limitRows(limit, used) : '<div class="hint">Informe o limite dos cartões em Ajustes para ver o disponível.</div>'}</div>`;
