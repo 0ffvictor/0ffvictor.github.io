@@ -74,7 +74,7 @@ select{max-width:100%;text-overflow:ellipsis}
 .empty{padding:24px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px}
 .month{max-width:190px}
 .bottomnav{position:fixed;bottom:0;left:0;right:0;background:color-mix(in srgb,var(--panel) 94%,transparent);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:8px max(10px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom));display:flex;justify-content:center;z-index:5}
-.nav{display:grid;grid-template-columns:repeat(5,minmax(52px,1fr));gap:5px;width:min(700px,100%)}
+.nav{display:grid;grid-template-columns:repeat(6,minmax(44px,1fr));gap:5px;width:min(700px,100%)}
 .nav button{padding:7px 3px;font-size:11px;border:0;background:transparent;color:var(--muted)}
 .nav button b{display:block;font-size:18px;font-weight:500}
 .nav button.active{color:var(--accent);background:var(--panel2)}
@@ -93,6 +93,20 @@ header{padding-top:5px}
 }
 
 .btn{display:inline-block;text-align:center}
+.stat.link{cursor:pointer;text-align:left;font:inherit;color:inherit}
+.stat small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.homegap{margin-top:10px}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:4px 0;font-size:14px}
+.kv span{color:var(--muted)}
+.limitbar{height:8px;background:var(--panel2);border-radius:99px;overflow:hidden;margin:6px 0}
+.limitbar i{display:block;height:100%;background:var(--accent)}
+.hrow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.hrow:last-child{border:0}
+.hrow label{display:flex;gap:9px;align-items:center}
+.hrow small{color:var(--muted);display:block;font-size:12px}
+.hrow .mv{display:flex;gap:4px}
+.hrow .mv button{padding:6px 10px}
+
 [hidden]{display:none!important}
 .btn[disabled]{opacity:.5;cursor:default}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:11px 15px;max-width:min(92vw,460px);font-size:14px;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:.2s;z-index:20}
@@ -100,6 +114,9 @@ header{padding-top:5px}
 .toast.err{border-color:var(--red);color:var(--red)}
 .banner{border:1px solid var(--yellow);border-radius:12px;padding:11px 13px;margin:12px 0;font-size:13px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .monthbar{display:flex;gap:6px;align-items:center}
+.monthpick{position:relative}
+.monthpick .btn{display:block;min-width:112px;font-weight:700;padding:10px 14px}
+.monthpick input{position:absolute;inset:0;width:100%;height:100%;max-width:none;opacity:0;cursor:pointer;padding:0}
 .monthbar .iconbtn{padding:8px 12px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .chip{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:99px;padding:5px 11px;font-size:13px}
@@ -129,7 +146,7 @@ textarea{background:var(--panel2);color:var(--text);border:1px solid var(--line)
 <label class="hint" for="month">Mês de referência</label>
 <div class="monthbar">
 <button class="iconbtn" id="prevMonth" aria-label="Mês anterior">‹</button>
-<input id="month" class="month" type="month">
+<div class="monthpick"><span class="btn" id="monthLabel" aria-hidden="true">Dez.2026</span><input id="month" class="month" type="month" aria-label="Escolher mês de referência"></div>
 <button class="iconbtn" id="nextMonth" aria-label="Próximo mês">›</button>
 </div>
 <button class="btn" id="install" hidden>Instalar app</button>
@@ -143,42 +160,18 @@ textarea{background:var(--panel2);color:var(--text);border:1px solid var(--line)
 <nav class="tabs" aria-label="Seções">
 <button data-view="home" class="active">Visão geral</button>
 <button data-view="entries">Lançamentos</button>
+<button data-view="invest">Investimentos</button>
 <button data-view="plan">Planejamento</button>
 <button data-view="charts">Gráficos</button>
 <button data-view="settings">Ajustes</button>
 </nav>
 
 <section id="home" class="view active">
-<div class="stats">
-<div class="stat"><span>Entradas do mês</span><b class="money green" id="incomeTotal">R$ 0,00</b></div>
-<div class="stat"><span>Despesas do mês</span><b class="money" id="expenseTotal">R$ 0,00</b></div>
-<div class="stat"><span>Investido / reservado</span><b class="money blue" id="investTotal">R$ 0,00</b></div>
-<div class="stat"><span>Saldo do mês</span><b class="money" id="balance">R$ 0,00</b></div>
+<div class="row" style="margin-bottom:10px">
+<span class="hint">Escolha o que aparece aqui em “Personalizar”.</span>
+<button class="btn" id="customizeHome">⚙ Personalizar</button>
 </div>
-
-<div class="panel">
-<div class="row">
-<div>
-<h2>Limite de gastos</h2>
-<div class="hint">Acompanhe quanto da sua meta mensal já foi usado.</div>
-</div>
-<div id="budgetStatus" class="status green"><i class="dot"></i><span>Dentro do limite</span></div>
-</div>
-<div class="row" style="margin-top:12px">
-<strong id="budgetNumbers" class="money">R$ 0,00 / R$ 0,00</strong>
-<span id="budgetPercent" class="hint">0%</span>
-</div>
-<div class="progress"><i id="budgetBar"></i></div>
-<div class="hint" id="budgetMessage"></div>
-</div>
-
-<div class="panel">
-<div class="row">
-<h2>Últimos lançamentos</h2>
-<button class="btn" data-go="entries">Ver todos</button>
-</div>
-<div id="recent" class="list"></div>
-</div>
+<div id="homeCards"></div>
 </section>
 
 <section id="entries" class="view">
@@ -207,7 +200,7 @@ textarea{background:var(--panel2);color:var(--text);border:1px solid var(--line)
 <div class="hint" id="receiptInfo" style="margin-top:12px"></div>
 <div class="formgrid" style="margin-top:10px">
 <div class="field"><label for="rType">Tipo</label>
-<select id="rType"><option value="expense">Despesa</option><option value="income">Entrada</option><option value="investment">Investimento</option></select></div>
+<select id="rType"><option value="expense">Despesa</option><option value="income">Entrada</option></select></div>
 <div class="field"><label for="rAmount">Valor total (R$)</label><input id="rAmount" type="number" inputmode="decimal" min="0.01" step="0.01">
 <div class="chips" id="rChips"></div></div>
 <div class="field"><label for="rDate">Data</label><input id="rDate" type="date"><div class="hint warn" id="rDateWarn" hidden>Não achei a data no comprovante. Confira.</div></div>
@@ -231,7 +224,7 @@ textarea{background:var(--panel2);color:var(--text);border:1px solid var(--line)
 <option value="all">Todos os tipos</option>
 <option value="income">Entradas</option>
 <option value="expense">Despesas</option>
-<option value="investment">Investimentos</option>
+<option value="prepay">Antecipações de fatura</option>
 </select>
 <select id="filterKind" aria-label="Filtrar por classificação">
 <option value="all">Todas as classificações</option>
@@ -240,6 +233,49 @@ textarea{background:var(--panel2);color:var(--text);border:1px solid var(--line)
 </select>
 </div>
 <div class="panel"><div id="allEntries" class="list"></div></div>
+</section>
+
+<section id="invest" class="view">
+<div class="row">
+<div>
+<h2>Investimentos</h2>
+<div class="hint">Seu cofrinho, separado dos gastos do mês.</div>
+</div>
+</div>
+<div class="toolbar">
+<button class="btn primary" id="addInvest">＋ Aporte</button>
+<button class="btn" id="addWithdraw">− Retirada</button>
+</div>
+<div class="stats" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+<div class="stat"><span>Aportes no mês</span><b class="money blue" id="iIn">R$ 0,00</b></div>
+<div class="stat"><span>Retiradas no mês</span><b class="money green" id="iOut">R$ 0,00</b></div>
+<div class="stat" style="grid-column:1/-1"><span id="iTotalLabel">Total investido</span><b class="money blue" id="iTotal">R$ 0,00</b></div>
+</div>
+<div class="panel">
+<h3>Saldo inicial</h3>
+<p class="hint">O que você já tinha investido antes de começar a usar o app. Entra no total acumulado.</p>
+<div class="formgrid">
+<div class="field"><label for="iOpening">Valor (R$)</label><input id="iOpening" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0,00"></div>
+<div class="field" style="justify-content:flex-end"><button class="btn" id="saveOpening" type="button">Salvar saldo inicial</button></div>
+</div>
+</div>
+<div class="toolbar">
+<select id="iChartMode" aria-label="Gráfico de investimentos">
+<option value="month-dest">Aportes do mês por destino</option>
+<option value="total-dest">Total acumulado por destino</option>
+<option value="evolution">Evolução do total (12 meses)</option>
+</select>
+</div>
+<div class="panel">
+<div class="row"><h3 id="iChartTitle">Aportes do mês por destino</h3><strong id="iChartSum" class="money">R$ 0,00</strong></div>
+<div class="chartbox"><canvas id="ichart" aria-label="Gráfico de investimentos"></canvas></div>
+<div id="ilegend" class="legend"></div>
+<div id="iChartEmpty" class="hint"></div>
+</div>
+<div class="panel">
+<h3>Movimentações do mês</h3>
+<div id="investList" class="list"></div>
+</div>
 </section>
 
 <section id="plan" class="view">
@@ -258,7 +294,7 @@ textarea{background:var(--panel2);color:var(--text);border:1px solid var(--line)
 </div>
 <div class="panel">
 <h3>Como o cálculo funciona</h3>
-<p class="hint">Despesas fixas e variáveis contam para o limite. Compras parceladas entram mês a mês, parcela por parcela, a partir do mês da compra. Investimentos ficam separados e não são tratados como despesas de consumo. O saldo considera entradas menos despesas e investimentos.</p>
+<p class="hint">Despesas fixas e variáveis contam para o limite. Compras parceladas entram mês a mês, parcela por parcela, a partir do mês da compra. Investimentos ficam separados, na aba Investimentos. Antecipação de fatura só abate a fatura do cartão e não muda suas despesas. O saldo do mês é: entradas − despesas − aportes + retiradas de investimento.</p>
 </div>
 </section>
 
@@ -271,7 +307,6 @@ textarea{background:var(--panel2);color:var(--text);border:1px solid var(--line)
 <option value="expense-item">Despesas: conta por conta</option>
 <option value="expense-cat">Despesas por categoria</option>
 <option value="income">Entradas por origem</option>
-<option value="investment">Investimentos</option>
 <option value="budget">Meta de gastos</option>
 </select>
 </div>
@@ -326,8 +361,9 @@ textarea{background:var(--panel2);color:var(--text);border:1px solid var(--line)
 <div class="bottomnav">
 <div class="nav">
 <button class="active" data-view="home"><b>⌂</b>Início</button>
-<button data-view="entries"><b>⇄</b>Movimentos</button>
-<button id="navAdd"><b>＋</b>Adicionar</button>
+<button data-view="entries"><b>⇄</b>Movim.</button>
+<button id="navAdd"><b>＋</b>Novo</button>
+<button data-view="invest"><b>↗</b>Invest.</button>
 <button data-view="charts"><b>◔</b>Gráficos</button>
 <button data-view="settings"><b>⚙</b>Ajustes</button>
 </div>
@@ -345,10 +381,43 @@ textarea{background:var(--panel2);color:var(--text);border:1px solid var(--line)
 <div class="field"><label for="cardBank">Instituição</label><input id="cardBank" maxlength="40" placeholder="Ex.: Nubank"></div>
 <div class="field"><label for="cardClosing">Dia de fechamento da fatura</label><input id="cardClosing" type="number" inputmode="numeric" min="1" max="31" step="1" required placeholder="Ex.: 25"></div>
 <div class="field"><label for="cardDue">Dia de vencimento</label><input id="cardDue" type="number" inputmode="numeric" min="1" max="31" step="1" required placeholder="Ex.: 5"></div>
+<div class="field full"><label for="cardLimit">Limite do cartão (R$, opcional)</label><input id="cardLimit" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Ex.: 3000"></div>
 <div class="field full"><div class="hint" id="cardEditHint"></div></div>
 <div class="field full"><button class="btn primary" type="submit">Salvar cartão</button></div>
 </div>
 </form>
+</dialog>
+
+<dialog id="investDialog">
+<div class="dialoghead">
+<h2 id="investDialogTitle">Novo aporte</h2>
+<button class="iconbtn" id="closeInvestDialog" type="button" aria-label="Fechar">✕</button>
+</div>
+<form id="investForm">
+<input type="hidden" id="investId">
+<div class="formgrid">
+<div class="field"><label for="iKind">Tipo</label><select id="iKind"><option value="investment">Aporte (guardei dinheiro)</option><option value="withdraw">Retirada (tirei dinheiro)</option></select></div>
+<div class="field"><label for="iAmount">Valor (R$)</label><input id="iAmount" type="number" inputmode="decimal" min="0.01" step="0.01" required placeholder="0,00"></div>
+<div class="field"><label for="iDate">Data</label><input id="iDate" type="date" required></div>
+<div class="field"><label for="iDest">Destino</label><input id="iDest" maxlength="40" placeholder="Ex.: Cofrinho, CDB, Tesouro"></div>
+<div class="field full"><label for="iDesc">Observação (opcional)</label><input id="iDesc" maxlength="70"></div>
+<div class="field full"><div class="hint" id="iHint"></div></div>
+<div class="field full"><button class="btn primary" type="submit">Salvar</button></div>
+</div>
+</form>
+</dialog>
+
+<dialog id="homeDialog">
+<div class="dialoghead">
+<h2>Personalizar tela inicial</h2>
+<button class="iconbtn" id="closeHomeDialog" type="button" aria-label="Fechar">✕</button>
+</div>
+<p class="hint">Marque o que quer ver e use as setas para mudar a ordem.</p>
+<div id="homeList" class="list"></div>
+<div class="toolbar" style="margin-top:12px">
+<button class="btn primary" id="saveHome" type="button">Salvar</button>
+<button class="btn" id="resetHome" type="button">Restaurar padrão</button>
+</div>
 </dialog>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -361,14 +430,14 @@ textarea{background:var(--panel2);color:var(--text);border:1px solid var(--line)
 <form id="entryForm">
 <input type="hidden" id="entryId">
 <div class="formgrid">
-<div class="field"><label for="type">Tipo</label><select id="type"><option value="expense">Despesa</option><option value="income">Entrada</option><option value="investment">Investimento</option></select></div>
-<div class="field"><label for="amount">Valor total (R$)</label><input id="amount" type="number" inputmode="decimal" min="0.01" step="0.01" required placeholder="0,00"></div>
-<div class="field full"><label for="description">Descrição</label><input id="description" maxlength="70" required placeholder="Ex.: Conta de energia"></div>
-<div class="field"><label for="category">Categoria / origem</label><input id="category" maxlength="40" placeholder="Ex.: Moradia, salário"></div>
+<div class="field"><label for="type">Tipo</label><select id="type"><option value="expense">Despesa</option><option value="income">Entrada</option><option value="prepay">Antecipação de fatura</option></select></div>
+<div class="field"><label for="amount" id="amountLabel">Valor total (R$)</label><input id="amount" type="number" inputmode="decimal" min="0.01" step="0.01" required placeholder="0,00"></div>
+<div class="field full" id="descField"><label for="description">Descrição</label><input id="description" maxlength="70" placeholder="Ex.: Conta de energia"></div>
+<div class="field" id="catField"><label for="category">Categoria / origem</label><input id="category" maxlength="40" placeholder="Ex.: Moradia, salário"></div>
 <div class="field" id="kindField"><label for="kind">Classificação</label><select id="kind"><option value="fixed">Fixo</option><option value="variable" selected>Variável</option></select></div>
-<div class="field"><label for="date">Data da compra</label><input id="date" type="date" required></div>
+<div class="field"><label for="date" id="dateLabel">Data da compra</label><input id="date" type="date" required></div>
 <div class="field" id="payField"><label for="payment">Forma de pagamento</label><select id="payment"><option value="">Não informado</option><option>Crédito</option><option>Débito</option><option>Pix</option><option>Dinheiro</option><option>Boleto</option><option>TED</option><option>DOC</option><option>Transferência</option></select></div>
-<div class="field" id="cardField" hidden><label for="card">Cartão de crédito</label><select id="card"></select><div class="hint" id="cardHint"></div></div>
+<div class="field" id="cardField" hidden><label for="card" id="cardLabel">Cartão de crédito</label><select id="card"></select><div class="hint" id="cardHint"></div></div>
 <div class="field" id="instField"><label for="installments">Parcelas</label><select id="installments"></select><div class="hint" id="instHint"></div></div>
 <div class="field full"><button class="btn primary" type="submit">Salvar lançamento</button></div>
 </div>
