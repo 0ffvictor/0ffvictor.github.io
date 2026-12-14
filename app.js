@@ -1,7 +1,7 @@
 /* Meu Financeiro — lógica do app (v2.2) */
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const DB = 'meu-financeiro-local-v1';          // mesma chave da v1: seus dados antigos continuam valendo
-const APP_VERSION = '2.2.1';
+const APP_VERSION = '2.2.2';
 const emptyData = theme => ({ entries: [], plans: {}, theme: theme || 'dark', meta: {}, cards: [], invest: { opening: 0 }, home: null });
 let data = emptyData();
 let deferredPrompt = null;
@@ -74,9 +74,10 @@ function cardInvoice(card, ym, excludeId) {
   });
   return { total: cents / 100, paid: paid / 100, left: (cents - paid) / 100, due: dueDateOf(ym, card) };
 }
-// Fatura "em formação" no mês M: a que fecha em M (compras de M), identificada pelo mês em que vence.
-const invoiceMonthFor = (card, M) => card.dueDay <= card.closingDay ? addMonths(M, 1) : M;
-const closingDateOf = (M, card) => M + '-' + pad(Math.min(card.closingDay, daysIn(M)));
+// Na aba do mês M aparece sempre a fatura do mês seguinte (a que vence em M+1): Dez → fatura de Jan, Jan → Fev...
+const invoiceMonthFor = (card, M) => addMonths(M, 1);
+// Data de fechamento da fatura que vence em invM
+const closingDateOf = (invM, card) => { const cm = card.dueDay <= card.closingDay ? addMonths(invM, -1) : invM; return cm + '-' + pad(Math.min(card.closingDay, daysIn(cm))); };
 // Limite usado agora: faturas ainda não vencidas + parcelas futuras, menos o que já foi antecipado.
 function cardCommitted(card) {
   const today = todayISO();
@@ -286,7 +287,7 @@ function limitRows(limit, used) {
 function cardPanelHTML(card) {
   const M = currentMonth(), invM = invoiceMonthFor(card, M), inv = cardInvoice(card, invM), used = cardCommitted(card);
   return `<div class="panel"><h2>💳 ${esc(card.name)}</h2><div class="hint">${card.bank ? esc(card.bank) + ' · ' : ''}fecha dia ${card.closingDay} · vence dia ${card.dueDay}</div>
-<div class="kv homegap"><span>Gastos de ${monthLabel(M)} → fatura de ${monthLabel(invM)} (fecha ${fmtDate(closingDateOf(M, card))}, vence ${fmtDate(inv.due)})</span><b>${money(inv.total)}</b></div>
+<div class="kv homegap"><span>Gastos de ${monthLabel(M)} → fatura de ${monthLabel(invM)} (fecha ${fmtDate(closingDateOf(invM, card))}, vence ${fmtDate(inv.due)})</span><b>${money(inv.total)}</b></div>
 <div class="kv"><span>Antecipado</span><b>${money(inv.paid)}</b></div>
 <div class="kv"><span>Falta pagar da fatura</span><b class="${inv.left < 0 ? 'red' : ''}">${money(inv.left)}</b></div>
 ${card.limit > 0 ? limitRows(card.limit, used) : '<div class="hint">Informe o limite em Ajustes → Cartões para ver o disponível.</div>'}</div>`;

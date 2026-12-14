@@ -1,7 +1,7 @@
 // Meu Financeiro — service worker v2
 // - App (html/js/css/ícones): rede primeiro, cache como reserva => atualizações chegam sozinhas, e funciona offline.
 // - vendor/ (Tesseract, idioma português, pdf.js): cache primeiro, pois são arquivos grandes que não mudam.
-const VERSION = 'meu-financeiro-v2.2.1';          // troque ao publicar arquivos novos do app
+const VERSION = 'meu-financeiro-v2.2.2';          // troque ao publicar arquivos novos do app
 const VENDOR = 'meu-financeiro-vendor-v1';       // leitor offline: só troque se mexer na pasta vendor/
 const SHELL = [
   './', './index.html', './app.js', './ocr.js', './parser.js',
